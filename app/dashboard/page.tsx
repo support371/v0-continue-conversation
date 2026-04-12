@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { ErrorBoundary } from '@/components/error-boundary'
 import { Header } from '@/components/dashboard/Header'
 import { PriceTicker } from '@/components/dashboard/PriceTicker'
 import { PriceChart } from '@/components/dashboard/PriceChart'
@@ -11,9 +12,11 @@ import { RiskGauge } from '@/components/dashboard/RiskGauge'
 import { AIInsightCard } from '@/components/dashboard/AIInsightCard'
 import { MicrostructureDisplay } from '@/components/dashboard/MicrostructureDisplay'
 import { SettingsModal } from '@/components/dashboard/SettingsModal'
+import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton'
 import { useCryptoPrices, usePriceHistory } from '@/hooks/useCryptoPrices'
 import { useSignalEngine } from '@/hooks/useSignalEngine'
 import { useAIInsights, useMicrostructure } from '@/hooks/useAIInsights'
+import { toast } from 'sonner'
 import type { Profile, UserSettings } from '@/types/crypto'
 import type { User } from '@supabase/supabase-js'
 
@@ -108,82 +111,97 @@ export default function DashboardPage() {
         updated_at: new Date().toISOString(),
       })
 
-    if (!error && settings) {
+    if (error) {
+      toast.error('Failed to save settings', {
+        description: error.message,
+      })
+      return
+    }
+
+    if (settings) {
       setSettings({ ...settings, ...newSettings })
+      toast.success('Settings saved', {
+        description: 'Your preferences have been updated.',
+      })
     }
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-3 border-primary/30 border-t-primary rounded-full animate-spin" />
-          <p className="text-muted-foreground">Loading dashboard...</p>
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton />
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header 
-        profile={profile} 
-        onOpenSettings={() => setIsSettingsOpen(true)} 
-      />
+    <ErrorBoundary>
+      <div className="min-h-screen bg-background">
+        <Header 
+          profile={profile} 
+          onOpenSettings={() => setIsSettingsOpen(true)} 
+        />
 
-      <main className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
-        {/* Price Ticker */}
-        <section>
-          <PriceTicker 
-            prices={prices} 
-            selectedSymbol={selectedSymbol}
-            onSelectSymbol={setSelectedSymbol}
-          />
-        </section>
+        <main className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+          {/* Price Ticker */}
+          <section aria-label="Cryptocurrency prices">
+            <PriceTicker 
+              prices={prices} 
+              selectedSymbol={selectedSymbol}
+              onSelectSymbol={setSelectedSymbol}
+            />
+          </section>
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Chart & Signals */}
-          <div className="lg:col-span-2 space-y-6">
-            <PriceChart 
-              symbol={selectedSymbol} 
-              candles={candles} 
-              isLoading={candlesLoading}
-            />
-            <SignalPanel 
-              signals={signals} 
-              isLoading={signalsLoading}
-            />
+          {/* Main Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left Column - Chart & Signals */}
+            <div className="lg:col-span-2 space-y-6">
+              <ErrorBoundary>
+                <PriceChart 
+                  symbol={selectedSymbol} 
+                  candles={candles} 
+                  isLoading={candlesLoading}
+                />
+              </ErrorBoundary>
+              <ErrorBoundary>
+                <SignalPanel 
+                  signals={signals} 
+                  isLoading={signalsLoading}
+                />
+              </ErrorBoundary>
+            </div>
+
+            {/* Right Column - Risk & Insights */}
+            <div className="space-y-6">
+              <ErrorBoundary>
+                <RiskGauge 
+                  metrics={riskMetrics} 
+                  isLoading={signalsLoading}
+                />
+              </ErrorBoundary>
+              <ErrorBoundary>
+                <MicrostructureDisplay 
+                  data={microstructure} 
+                  isLoading={microLoading}
+                />
+              </ErrorBoundary>
+            </div>
           </div>
 
-          {/* Right Column - Risk & Insights */}
-          <div className="space-y-6">
-            <RiskGauge 
-              metrics={riskMetrics} 
-              isLoading={signalsLoading}
-            />
-            <MicrostructureDisplay 
-              data={microstructure} 
-              isLoading={microLoading}
-            />
-          </div>
-        </div>
+          {/* AI Insights - Full Width */}
+          <section aria-label="AI market insights">
+            <ErrorBoundary>
+              <AIInsightCard 
+                insights={insights} 
+                isLoading={insightsLoading}
+              />
+            </ErrorBoundary>
+          </section>
+        </main>
 
-        {/* AI Insights - Full Width */}
-        <section>
-          <AIInsightCard 
-            insights={insights} 
-            isLoading={insightsLoading}
-          />
-        </section>
-      </main>
-
-      <SettingsModal 
-        open={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-        settings={settings}
-        onSave={handleSettingsSave}
-      />
-    </div>
+        <SettingsModal 
+          open={isSettingsOpen}
+          onOpenChange={setIsSettingsOpen}
+          settings={settings}
+          onSave={handleSettingsSave}
+        />
+      </div>
+    </ErrorBoundary>
   )
 }
