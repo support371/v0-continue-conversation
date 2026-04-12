@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { CryptoPrice, PriceCandle } from '@/types/crypto'
 
 // Simulated price data generator
@@ -65,13 +65,13 @@ export function useCryptoPrices(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
   
-  // Use ref to avoid symbols array causing infinite re-renders
-  const symbolsRef = useRef(symbols)
-  symbolsRef.current = symbols
+  // Memoize symbols to prevent infinite re-renders from array reference changes
+  const symbolsKey = symbols.join(',')
+  const stableSymbols = useMemo(() => symbols, [symbolsKey])
 
   const fetchPrices = useCallback(() => {
     try {
-      const mockPrices = symbolsRef.current.map(symbol => {
+      const mockPrices = stableSymbols.map(symbol => {
         const base = BASE_PRICES[symbol] || { name: symbol, price: 100 }
         return generateMockPrice(symbol, base.name, base.price)
       })
@@ -81,7 +81,7 @@ export function useCryptoPrices(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
       setError(err instanceof Error ? err : new Error('Failed to fetch prices'))
       setIsLoading(false)
     }
-  }, [])
+  }, [stableSymbols])
 
   useEffect(() => {
     fetchPrices()
