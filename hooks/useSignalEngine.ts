@@ -1,7 +1,16 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { TradingSignal, RiskMetrics, SignalType, SignalStrength, RiskLevel } from '@/types/crypto'
+
+const BASE_PRICES: Record<string, number> = {
+  BTC: 67500,
+  ETH: 3450,
+  SOL: 175,
+  XRP: 0.62,
+  ADA: 0.58,
+  DOGE: 0.14,
+}
 
 function generateMockSignal(symbol: string, price: number): TradingSignal {
   const types: SignalType[] = ['BUY', 'SELL', 'HOLD']
@@ -78,19 +87,14 @@ export function useSignalEngine(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
 
-  const basePrices: Record<string, number> = {
-    BTC: 67500,
-    ETH: 3450,
-    SOL: 175,
-    XRP: 0.62,
-    ADA: 0.58,
-    DOGE: 0.14,
-  }
+  // Memoize symbols to prevent infinite re-renders from array reference changes
+  const symbolsKey = symbols.join(',')
+  const stableSymbols = useMemo(() => symbols, [symbolsKey])
 
   const generateSignals = useCallback(() => {
     try {
-      const newSignals = symbols.map(symbol => {
-        const price = basePrices[symbol] || 100
+      const newSignals = stableSymbols.map(symbol => {
+        const price = BASE_PRICES[symbol] || 100
         return generateMockSignal(symbol, price * (0.98 + Math.random() * 0.04))
       })
       setSignals(newSignals)
@@ -100,7 +104,7 @@ export function useSignalEngine(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
       setError(err instanceof Error ? err : new Error('Failed to generate signals'))
       setIsLoading(false)
     }
-  }, [symbols])
+  }, [stableSymbols])
 
   useEffect(() => {
     generateSignals()
