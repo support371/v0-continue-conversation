@@ -64,10 +64,14 @@ export function useCryptoPrices(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
   const [prices, setPrices] = useState<CryptoPrice[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Error | null>(null)
+  
+  // Use ref to avoid symbols array causing infinite re-renders
+  const symbolsRef = useRef(symbols)
+  symbolsRef.current = symbols
 
   const fetchPrices = useCallback(() => {
     try {
-      const mockPrices = symbols.map(symbol => {
+      const mockPrices = symbolsRef.current.map(symbol => {
         const base = BASE_PRICES[symbol] || { name: symbol, price: 100 }
         return generateMockPrice(symbol, base.name, base.price)
       })
@@ -77,7 +81,7 @@ export function useCryptoPrices(symbols: string[] = ['BTC', 'ETH', 'SOL']) {
       setError(err instanceof Error ? err : new Error('Failed to fetch prices'))
       setIsLoading(false)
     }
-  }, [symbols])
+  }, [])
 
   useEffect(() => {
     fetchPrices()
