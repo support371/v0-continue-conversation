@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Header } from '@/components/dashboard/Header'
 import { PriceTicker } from '@/components/dashboard/PriceTicker'
@@ -22,6 +22,28 @@ import type { User } from '@supabase/supabase-js'
 
 const DEFAULT_SYMBOLS = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOGE']
 
+// Demo user for when Supabase is not configured
+const DEMO_PROFILE: Profile = {
+  id: 'demo-user',
+  displayName: 'Demo User',
+  avatarUrl: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+}
+
+const DEMO_SETTINGS: UserSettings = {
+  id: 'demo-settings',
+  userId: 'demo-user',
+  riskTolerance: 'medium',
+  notificationsEnabled: true,
+  emailAlerts: false,
+  selectedSymbols: DEFAULT_SYMBOLS,
+  signalThreshold: 0.7,
+  darkMode: true,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+}
+
 export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -29,6 +51,7 @@ export default function DashboardPage() {
   const [selectedSymbol, setSelectedSymbol] = useState('BTC')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isDemoMode, setIsDemoMode] = useState(false)
   
   const router = useRouter()
   const supabase = createClient()
@@ -42,6 +65,15 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function loadUserData() {
+      // Demo mode - Supabase not configured
+      if (!supabase) {
+        setIsDemoMode(true)
+        setProfile(DEMO_PROFILE)
+        setSettings(DEMO_SETTINGS)
+        setIsLoading(false)
+        return
+      }
+
       const { data: { user } } = await supabase.auth.getUser()
       
       if (!user) {
@@ -97,6 +129,17 @@ export default function DashboardPage() {
   }, [router, supabase])
 
   async function handleSettingsSave(newSettings: Partial<UserSettings>) {
+    // Demo mode - just update local state
+    if (isDemoMode || !supabase) {
+      if (settings) {
+        setSettings({ ...settings, ...newSettings })
+        toast.success('Settings saved', {
+          description: 'Your preferences have been updated (demo mode).',
+        })
+      }
+      return
+    }
+
     if (!user) return
 
     const { error } = await supabase

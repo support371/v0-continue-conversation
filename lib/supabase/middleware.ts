@@ -9,8 +9,9 @@ export async function updateSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  // If environment variables are not available, skip Supabase session handling
+  // If environment variables are not available, allow demo mode access
   if (!supabaseUrl || !supabaseAnonKey) {
+    // In demo mode, allow access to all routes including dashboard
     return supabaseResponse
   }
 
